@@ -15,6 +15,7 @@ import type { TileCardConfig } from "../../lovelace/cards/types";
 
 export interface MaintenanceViewStrategyConfig {
   type: "maintenance";
+  low_battery_only?: boolean;
 }
 
 export const maintenanceEntityFilters: EntityFilter[] = [
@@ -121,7 +122,7 @@ const processUnassignedEntities = (
 @customElement("maintenance-view-strategy")
 export class MaintenanceViewStrategy extends ReactiveElement {
   static async generate(
-    _config: MaintenanceViewStrategyConfig,
+    config: MaintenanceViewStrategyConfig,
     hass: HomeAssistant
   ): Promise<LovelaceViewConfig> {
     const areas = Object.values(hass.areas);
@@ -136,7 +137,9 @@ export class MaintenanceViewStrategy extends ReactiveElement {
       generateEntityFilter(hass, filter)
     );
 
-    const entities = findEntities(allEntities, batteryFilters);
+    const entities = config.low_battery_only
+      ? filterLowBatteryEntities(hass, findEntities(allEntities, batteryFilters))
+      : findEntities(allEntities, batteryFilters);
 
     const floorCount =
       hierarchy.floors.length + (hierarchy.areas.length ? 1 : 0);

@@ -8469,7 +8469,8 @@
           },
           "maintenance": {
             "devices": "Devices",
-            "other_devices": "Other devices"
+            "other_devices": "Other devices",
+            "low_battery_only": "Low battery only"
           },
           "home_media_players": {
             "media_players": "Media players",

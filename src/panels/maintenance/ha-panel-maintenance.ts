@@ -5,6 +5,8 @@ import { classMap } from "lit/directives/class-map";
 import { goBack } from "../../common/navigate";
 import { debounce } from "../../common/util/debounce";
 import { deepEqual } from "../../common/util/deep-equal";
+import "../../components/chips/ha-chip-set";
+import "../../components/chips/ha-filter-chip";
 import "../../components/ha-icon-button-arrow-prev";
 import "../../components/ha-menu-button";
 import type { LovelaceStrategyViewConfig } from "../../data/lovelace/config/view";
@@ -16,11 +18,16 @@ import "../lovelace/views/hui-view";
 import "../lovelace/views/hui-view-background";
 import "../lovelace/views/hui-view-container";
 
-const MAINTENANCE_LOVELACE_VIEW_CONFIG: LovelaceStrategyViewConfig = {
+const LOW_BATTERY_PARAM = "low_battery";
+
+const buildMaintenanceViewConfig = (
+  lowBatteryOnly: boolean
+): LovelaceStrategyViewConfig => ({
   strategy: {
     type: "maintenance",
+    low_battery_only: lowBatteryOnly,
   },
-};
+});
 
 @customElement("ha-panel-maintenance")
 class PanelMaintenance extends LitElement {
@@ -33,6 +40,9 @@ class PanelMaintenance extends LitElement {
   @state() private _lovelace?: Lovelace;
 
   @state() private _searchParams = new URLSearchParams(window.location.search);
+
+  @state() private _lowBatteryOnly =
+    new URLSearchParams(window.location.search).get(LOW_BATTERY_PARAM) === "1";
 
   public willUpdate(changedProps: PropertyValues<this>) {
     super.willUpdate(changedProps);
@@ -95,6 +105,23 @@ class PanelMaintenance extends LitElement {
     goBack();
   }
 
+  private _toggleLowBatteryOnly() {
+    this._lowBatteryOnly = !this._lowBatteryOnly;
+    const params = new URLSearchParams(window.location.search);
+    if (this._lowBatteryOnly) {
+      params.set(LOW_BATTERY_PARAM, "1");
+    } else {
+      params.delete(LOW_BATTERY_PARAM);
+    }
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`
+    );
+    this._setLovelace();
+  }
+
   protected render() {
     return html`
       <div class="header ${classMap({ narrow: this.narrow })}">
@@ -117,6 +144,16 @@ class PanelMaintenance extends LitElement {
             ${this.hass.localize("panel.maintenance")}
           </div>
         </div>
+        <ha-chip-set class="filters">
+          <ha-filter-chip
+            no-leading-icon
+            .label=${this.hass.localize(
+              "ui.panel.lovelace.strategy.maintenance.low_battery_only"
+            )}
+            .selected=${this._lowBatteryOnly}
+            @click=${this._toggleLowBatteryOnly}
+          ></ha-filter-chip>
+        </ha-chip-set>
       </div>
       ${this._lovelace
         ? html`
@@ -135,13 +172,14 @@ class PanelMaintenance extends LitElement {
   }
 
   private async _setLovelace() {
+    const viewStrategyConfig = buildMaintenanceViewConfig(this._lowBatteryOnly);
     const viewConfig = await generateLovelaceViewStrategy(
-      MAINTENANCE_LOVELACE_VIEW_CONFIG,
+      viewStrategyConfig,
       this.hass
     );
 
     const config = { views: [viewConfig] };
-    const rawConfig = { views: [MAINTENANCE_LOVELACE_VIEW_CONFIG] };
+    const rawConfig = { views: [viewStrategyConfig] };
 
     if (deepEqual(config, this._lovelace?.config)) {
       return;
@@ -184,7 +222,7 @@ class PanelMaintenance extends LitElement {
           );
           z-index: 4;
           display: flex;
-          flex-direction: row;
+          flex-direction: column;
           -webkit-backdrop-filter: var(--app-header-backdrop-filter, none);
           backdrop-filter: var(--app-header-backdrop-filter, none);
           padding-top: var(--safe-area-inset-top);
@@ -210,13 +248,20 @@ class PanelMaintenance extends LitElement {
         .toolbar {
           height: var(--header-height);
           display: flex;
-          flex: 1;
           align-items: center;
           font-size: var(--ha-font-size-xl);
           padding: 0px 12px;
           font-weight: var(--ha-font-weight-normal);
           box-sizing: border-box;
+        }
+        .filters {
+          display: flex;
+          padding: 0 var(--ha-space-4) var(--ha-space-2);
+          gap: var(--ha-space-2);
           border-bottom: var(--app-header-border-bottom, none);
+        }
+        :host([narrow]) .filters {
+          padding: 0 var(--ha-space-2) var(--ha-space-2);
         }
         :host([narrow]) .toolbar {
           padding: 0 4px;
@@ -234,7 +279,10 @@ class PanelMaintenance extends LitElement {
           display: flex;
           min-height: 100vh;
           box-sizing: border-box;
-          padding-top: calc(var(--header-height) + var(--safe-area-inset-top));
+          padding-top: calc(
+            var(--header-height) + var(--filter-bar-height, 48px) +
+              var(--safe-area-inset-top)
+          );
           padding-right: var(--safe-area-inset-right);
           padding-inline-end: var(--safe-area-inset-right);
           padding-bottom: var(--safe-area-inset-bottom);
