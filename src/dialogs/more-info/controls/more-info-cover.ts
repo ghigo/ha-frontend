@@ -19,6 +19,7 @@ import {
 } from "../../../data/cover";
 import "../../../state-control/cover/ha-state-control-cover-buttons";
 import "../../../state-control/cover/ha-state-control-cover-position";
+import "../../../state-control/cover/ha-state-control-cover-press";
 import "../../../state-control/cover/ha-state-control-cover-tilt-position";
 import "../../../state-control/cover/ha-state-control-cover-toggle";
 import type { HomeAssistant } from "../../../types";
@@ -74,6 +75,25 @@ class MoreInfoCover extends LitElement {
   protected render() {
     if (!this.hass || !this.stateObj) {
       return nothing;
+    }
+
+    const isGarage = this.stateObj.attributes.device_class === "garage";
+
+    if (isGarage) {
+      return html`
+        <ha-more-info-state-header
+          .hass=${this.hass}
+          .stateObj=${this.stateObj}
+        ></ha-more-info-state-header>
+        <div class="controls">
+          <div class="main-control">
+            <ha-state-control-cover-press
+              .stateObj=${this.stateObj}
+              .hass=${this.hass}
+            ></ha-state-control-cover-press>
+          </div>
+        </div>
+      `;
     }
 
     const supportsPosition = coverSupportsPosition(this.stateObj);
